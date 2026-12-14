@@ -97,8 +97,15 @@ by creating a protection bypass secret on the project without asking: revoke it 
 
 ### Watch
 
-- The app rate-limits unsubscribe per address. If Vercel's proxy doesn't forward the visitor's
-  IP to the app, every proxied unsubscribe shares one limit. Check the app's logs for the
-  `x-forwarded-for` it sees on a proxied request.
+- The app rate-limits unsubscribe per visitor address, and the proxy keeps that address. Checked
+  2026-12-14 with GET requests from one IPv4 address, served in Vercel's iad1 region: requests
+  through squintreview.com and requests sent straight to squintreview.app counted against the same
+  limit, so Vercel passes the visitor's IP to the app in `x-forwarded-for` across the rewrite.
+  Sending your own `X-Forwarded-For`, `X-Real-IP`, or `X-Vercel-Forwarded-For` didn't change which
+  limit a request counted against, on either domain (Vercel's docs say it overwrites
+  `X-Forwarded-For`). Each app instance keeps its own count in memory, so the limit slows abuse
+  rather than setting an exact quota. The other rate-limited proxied paths (crop images and brand
+  icons) read the address the same way but weren't tested. If many visitors start getting 429 from
+  the proxied paths at the same time, check this again.
 - Share tokens in old `/s/<token>` links appear in this project's request logs too, before the
   redirect. Same team, same access, but worth knowing.
