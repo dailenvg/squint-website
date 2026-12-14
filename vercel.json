@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "redirects": [
+    {
+      "source": "/:path((?!(?:(?:s/|s/[^/]+/|p/[^/]+/)(?:opengraph|twitter)-image|api/[cps]/[^/]+/brand/icon|api/notify/crops/[^/]+|api/notify/unsubscribe)$)(?:account|admin|email-change|f|folders|join|login|mascot|notifications|p|reset|review-link|s|sandbox|api/(?:account|admin|auth|c|capture|cron|frame-check|notify|p|pinpoint|s|shares|w))(?:/.*)?)",
+      "destination": "https://squintreview.app/:path",
+      "permanent": true
+    },
+    {
+      "source": "/:path((?!(?:(?:s/|s/[^/]+/|p/[^/]+/)(?:opengraph|twitter)-image|api/[cps]/[^/]+/brand/icon|api/notify/crops/[^/]+|api/notify/unsubscribe)$).*)",
+      "has": [{ "type": "host", "value": "^www\\.squintreview\\.com$" }],
+      "destination": "https://squintreview.com/:path",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/:path((?:s/|s/[^/]+/|p/[^/]+/)(?:opengraph|twitter)-image|api/[cps]/[^/]+/brand/icon|api/notify/crops/[^/]+|api/notify/unsubscribe)",
+      "destination": "https://squintreview.app/:path"
+    }
+  ]
+}
