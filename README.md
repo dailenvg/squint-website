@@ -50,46 +50,55 @@ runs.
 
 - **Never add a Vercel dashboard redirect** on squintreview.com or www. Dashboard redirects run
   before `vercel.json` and would skip the proxied paths.
-- **Never claim `*.squintreview.com`.** `live.squintreview.com` and `*.live.squintreview.com`
-  belong to the app's Vercel project (Squint M5, the live proxy).
-- Email still comes from `@squintreview.com` (Resend). Moving the website changes nothing about
-  mail DNS.
+- The website owns squintreview.com and every subdomain of it. The app, and its live proxy
+  (`live.squintreview.app`, `t<ticket>.live.squintreview.app`), live on squintreview.app and
+  set no cookies or DNS on squintreview.com.
+- Email still comes from `@squintreview.com` (Resend). Keep its DNS records at Squarespace when
+  changing anything else there.
 
-## Cutover: moving squintreview.com from the app to this site
+## Where things run
 
-Today squintreview.com and www are on the app's Vercel project (squint-v1), whose own `vercel.json`
-redirects them to squintreview.app with the same exemptions. To hand them over:
+| Vercel project (team `squint-v1`) | Domains                                                                     | Repo                |
+| --------------------------------- | --------------------------------------------------------------------------- | ------------------- |
+| `squint-website`                  | squintreview.com, www.squintreview.com                                      | this one            |
+| `squint`                          | squintreview.app (later `live.squintreview.app`, `*.live.squintreview.app`) | `dailenvg/QA-Board` |
 
-1. **Create the Vercel project** from this repo in the same team. Production branch `main`.
-   Framework Next.js. No environment variables.
-2. **Deploy and check on the project's `*.vercel.app` URL** (rule 2 doesn't apply there; rules 1
-   and 3 do):
-   - `/` gives 200 with the home page.
-   - `curl -si 'https://<preview>/s/abc?x=1' | head -5` gives 308 to
-     `https://squintreview.app/s/abc?x=1`.
-   - `curl -si 'https://<preview>/api/notify/unsubscribe?t=x' | head -5` gives 303 (not 308),
-     with a Location of `/notifications/...`.
-   - `curl -si -X POST -d 'List-Unsubscribe=One-Click' 'https://<preview>/api/notify/unsubscribe?t=x'`
-     gives 404 `invalid` (not 308), proving POST and the query reach the app.
-   - `/s/opengraph-image` gives 200 with an image.
-3. **Move the domains:** remove `squintreview.com` and `www.squintreview.com` from squint-v1 and
-   add them to this project, with **no redirect** set on either. Leave `squintreview.app`,
-   `live.squintreview.com` and `*.live.squintreview.com` on squint-v1. Old links break for the
-   few seconds between removing and adding, so do both back to back.
-4. **Check on the real hosts:**
-   - `https://squintreview.com/` gives the home page.
-   - `https://www.squintreview.com/pricing` gives 308 to `https://squintreview.com/pricing`.
-   - `https://www.squintreview.com/s/abc` gives 308 straight to `https://squintreview.app/s/abc`
-     (one hop).
-   - Both unsubscribe curls from step 2, on `www.squintreview.com` and the apex.
-   - Open an old notification email and click its unsubscribe link and an image.
-5. **Then, in the app repo:** squint-v1's squintreview.com redirect rule no longer matches any
-   host it serves. Remove it in a small PR, and its test with it.
+squintreview.com's DNS is at Squarespace and points at Vercel (apex A record, www CNAME), so a
+domain moves between the two projects without DNS changes.
 
-### Watch after cutover
+## Cutover (done 2026-12-14)
+
+squintreview.com and www moved from `squint` to `squint-website` with Vercel's move call, which
+switches a domain between projects in one step, so old links never broke:
+
+```sh
+echo '{"projectId":"<squint-website project id>"}' > mv.json
+npx vercel@latest api /v1/projects/squint/domains/squintreview.com/move -X POST --input mv.json --scope squint-v1
+npx vercel@latest api /v1/projects/squint/domains/www.squintreview.com/move -X POST --input mv.json --scope squint-v1
+```
+
+To undo, run the same calls from `squint-website` with the `squint` project id.
+
+Checks to rerun after any change to `vercel.json` or the domains:
+
+- `https://squintreview.com/` gives the home page.
+- `https://www.squintreview.com/pricing` gives 308 to `https://squintreview.com/pricing`.
+- `curl -si 'https://www.squintreview.com/s/abc?x=1' | head -5` gives 308 straight to
+  `https://squintreview.app/s/abc?x=1` (one hop, query kept). Same on the apex.
+- `curl -si 'https://squintreview.com/api/notify/unsubscribe?t=x' | head -5` gives 303 (not 308)
+  with a Location of `/notifications/...`. Same on www.
+- `curl -si -X POST -d 'List-Unsubscribe=One-Click' 'https://squintreview.com/api/notify/unsubscribe?t=x'`
+  gives 404 `invalid` (not 308), so POST and the query reach the app. Same on www.
+- `/s/opengraph-image` gives 200 with an image.
+
+`*.vercel.app` URLs of this project are behind Vercel Authentication. `vercel curl` gets past it
+by creating a protection bypass secret on the project without asking: revoke it after use
+(Settings → Deployment Protection).
+
+### Watch
 
 - The app rate-limits unsubscribe per address. If Vercel's proxy doesn't forward the visitor's
   IP to the app, every proxied unsubscribe shares one limit. Check the app's logs for the
   `x-forwarded-for` it sees on a proxied request.
-- Share tokens in old `/s/<token>` links now appear in this project's request logs too, before
-  the redirect. Same team, same access, but worth knowing.
+- Share tokens in old `/s/<token>` links appear in this project's request logs too, before the
+  redirect. Same team, same access, but worth knowing.
